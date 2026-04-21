@@ -5696,7 +5696,213 @@ const MODULO_ENTREVISTA = {
         <img src="Neurodinamia TOC.jpg" style="max-width:95%; max-height:85vh; margin-top:60px; border:3px solid white; border-radius:10px;">
     </div>
 </div>
-</body>
+    <script>
+(function() {
+    const DB_PACIENTES = ["Daliard Maria del Carmen", "Victor J.", "Rios Graciela", "Pereyra Ruben", "Gomez Juan", "Martinez Elena"];
+
+    const rubricaCompleta = [
+        { id: "plast", t: "Plasticidad Simbólica", h: ["Nivel 1: El discurso es monocorde, rígido y circular. No hay metáforas nuevas.", "Nivel 2: Aparecen lapsus, sueños o imágenes que rompen el discurso habitual con sorpresa.", "Nivel 3: El paciente juega con el lenguaje; crea metáforas propias para explicar su mundo interno."] },
+        { id: "fluid", t: "Fluidez de Asociación", h: ["Nivel 1: Asociación libre bloqueada o excesivamente racionalizada.", "Nivel 2: Se permite asociar ideas disímiles, aunque aún requiere guía del terapeuta.", "Nivel 3: Salto cualitativo: conecta vivencias pasadas con proyectos futuros de forma original."] },
+        { id: "proy", t: "Función de Proyectividad", h: ["Nivel 1: Incapacidad de imaginar un futuro distinto. El deseo está 'congelado'.", "Nivel 2: Comienzan a aparecer deseos o intereses que no estaban mediados por el síntoma.", "Nivel 3: Capacidad de diseñar proyectos vitales y sostener la incertidumbre de lo nuevo."] },
+        { id: "trans", t: "Transformación del Sufrimiento", h: ["Nivel 1: El dolor es puro padecimiento pasivo (queja).", "Nivel 2: El dolor empieza a ser material de trabajo; se pregunta el 'para qué' de su crisis.", "Nivel 3: Sublimación: el paciente utiliza su historia para construir algo nuevo."] }
+    ];
+
+    const intervalBtn = setInterval(() => {
+        const btnImp = document.querySelector('button[onclick*="abrirCentroImpresion"]');
+        if (btnImp && !document.getElementById('btn-icc-final')) {
+            const btn = document.createElement('button');
+            btn.id = 'btn-icc-final';
+            btn.innerHTML = "🎨 EVAL ICC CREADOR";
+            btn.className = "tab-btn";
+            btn.style = "background: #ADFF2F; color: black; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 5px; display: inline-flex; align-items: center; gap: 8px;";
+            btn.onclick = () => {
+                document.getElementById('modal-icc-fiorini').style.display='flex';
+                if(!window.rubricaGenerada) window.generarRubricaReal();
+            };
+            btnImp.parentNode.insertBefore(btn, btnImp.nextSibling);
+            clearInterval(intervalBtn);
+        }
+    }, 500);
+
+    const modalHtml = `
+    <div id="modal-icc-fiorini" style="display:none; position:fixed; inset:0; z-index:9999999; background:rgba(0,0,0,0.9); align-items:center; justify-content:center; padding:20px; font-family:Arial, sans-serif; color:#333;">
+        <div style="background:#fff; width:100%; max-width:1100px; max-height:95vh; overflow-y:auto; border-radius:15px; padding:35px; border-top:15px solid #ADFF2F; position:relative;">
+            <button onclick="document.getElementById('modal-icc-fiorini').style.display='none'" style="position:absolute; top:15px; right:15px; border:none; background:#eee; width:35px; height:35px; border-radius:50%; cursor:pointer; font-weight:bold;">✕</button>
+            <h2 style="font-style:italic; font-weight:900; margin-bottom:20px; text-transform:uppercase;">Evaluación Inconsciente Creador - Escala Fiorini</h2>
+            
+            <div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px; margin-bottom:25px;">
+                <div style="position:relative;">
+                    <label style="font-size:11px; font-weight:bold;">PACIENTE (DB):</label>
+                    <input type="text" id="busc-paci-icc" oninput="window.fPac(this.value)" placeholder="Buscar..." autocomplete="off" style="width:100%; padding:12px; border:2px solid #ADFF2F; border-radius:8px; font-weight:bold; outline:none;">
+                    <div id="res-busc" style="display:none; position:absolute; width:100%; background:white; border:1px solid #ccc; z-index:100; max-height:150px; overflow-y:auto;"></div>
+                </div>
+                <div><label style="font-size:11px; font-weight:bold;">FECHA:</label><input type="date" id="fec-icc" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:8px;"></div>
+            </div>
+
+            <div id="grid-rubrica-fiorini"></div>
+
+            <div id="panel-actual" style="display:none; margin-top:20px; padding:25px; background:#f8f9fa; border-radius:15px; border:1px solid #ddd;">
+                <div style="display:grid; grid-template-columns: 1fr 2fr; gap:30px; align-items: center;">
+                    <div style="text-align:center;">
+                        <h4 style="font-size:10px; color:#666; margin-bottom:10px;">ESTADO SESIÓN ACTUAL</h4>
+                        <div style="position:relative; width:200px; height:100px; margin:0 auto; overflow:hidden;">
+                            <div style="width:200px; height:200px; border:20px solid #ddd; border-radius:50%;"></div>
+                            <div id="aguja-act" style="position:absolute; bottom:0; left:50%; width:4px; height:80px; background:#000; transform-origin:bottom center; transform:translateX(-50%) rotate(-90deg); transition:1.5s;"></div>
+                        </div>
+                        <h3 id="rango-act" style="margin-top:15px; font-weight:900; font-size:18px;"></h3>
+                    </div>
+                    <div id="ia-box-act" style="text-align:left; font-size:14px; background:#fff; padding:20px; border-left:6px solid #ADFF2F; border-radius:8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <h4 style="margin:0 0 10px 0; color:#9333ea; font-weight:900;">INFORME TÉCNICO IA</h4>
+                        <div id="ia-contenido-literal"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:30px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <button onclick="window.calcIcc(true)" style="background:#2563eb; color:white; padding:12px 25px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">RESULTADO</button>
+                <button onclick="window.calcIcc(false)" style="background:#9333ea; color:white; padding:12px 25px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">INFORME CON IA</button>
+                <button onclick="window.saveIccReal()" style="background:#16a34a; color:white; padding:12px 25px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">GUARDAR REGISTRO</button>
+                <button onclick="document.getElementById('sec-est-fiorini').style.display='block'" style="background:#333; color:white; padding:12px 25px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">ESTADÍSTICA</button>
+                <button onclick="document.getElementById('modal-icc-fiorini').style.display='none'" style="background:#ef4444; color:white; padding:12px 25px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">SALIR</button>
+            </div>
+
+            <div id="sec-est-fiorini" style="display:none; margin-top:20px; padding:25px; background:#111; color:#fff; border-radius:15px; border-top:5px solid #ADFF2F;">
+                <h4 style="margin:0 0 20px 0; color:#ADFF2F; letter-spacing:1px;">ANÁLISIS ESTADÍSTICO EVOLUTIVO</h4>
+                <div style="display:flex; gap:15px; align-items:flex-end; margin-bottom:25px; background:rgba(255,255,255,0.05); padding:15px; border-radius:10px;">
+                    <div><label style="font-size:10px; display:block; margin-bottom:5px;">DESDE:</label><input type="date" id="est-d" style="padding:8px; border-radius:5px; border:none;"></div>
+                    <div><label style="font-size:10px; display:block; margin-bottom:5px;">HASTA:</label><input type="date" id="est-h" style="padding:8px; border-radius:5px; border:none;"></div>
+                    <button onclick="window.generarEstadisticaReal()" style="background:#ADFF2F; color:#000; font-weight:bold; padding:10px 20px; border:none; cursor:pointer; border-radius:5px; transition:0.3s;">PROCESAR PROMEDIO</button>
+                </div>
+                
+                <div id="grafico-est-box" style="display:none; text-align:center; padding:20px; background:rgba(255,255,255,0.02); border-radius:15px;">
+                    <div style="position:relative; width:240px; height:120px; margin:0 auto; overflow:hidden;">
+                        <div style="width:240px; height:240px; border:25px solid #333; border-radius:50%;"></div>
+                        <div id="aguja-est" style="position:absolute; bottom:0; left:50%; width:5px; height:100px; background:#ADFF2F; transform-origin:bottom center; transform:translateX(-50%) rotate(-90deg); transition:1.5s;"></div>
+                    </div>
+                    <div id="res-est-txt" style="color:#ADFF2F; font-size:20px; font-weight:900; font-style:italic; margin-top:15px;"></div>
+                    <div id="res-est-puntos" style="color:#888; font-size:14px; margin-top:5px;"></div>
+                </div>
+            </div>
+
+            <div id="lista-registros-guardados" style="margin-top:30px; border-top:2px solid #eee; padding-top:20px;">
+                <h4 style="font-size:12px; color:#666; text-transform:uppercase;">Últimos Registros Guardados:</h4>
+                <div id="contenedor-cards-guardadas" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:15px; margin-top:10px;"></div>
+            </div>
+        </div>
+    </div>`;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    window.fPac = (v) => {
+        const res = document.getElementById('res-busc');
+        res.innerHTML = "";
+        if(!v) { res.style.display="none"; return; }
+        const fil = DB_PACIENTES.filter(p => p.toLowerCase().includes(v.toLowerCase()));
+        if(fil.length > 0) {
+            res.style.display="block";
+            fil.forEach(p => {
+                const d = document.createElement('div');
+                d.innerText = p; d.style = "padding:10px; cursor:pointer; border-bottom:1px solid #eee; font-weight:bold; background:white; color:#000;";
+                d.onclick = () => { document.getElementById('busc-paci-icc').value = p; res.style.display="none"; };
+                res.appendChild(d);
+            });
+        }
+    };
+
+    window.generarRubricaReal = () => {
+        const grid = document.getElementById('grid-rubrica-fiorini');
+        rubricaCompleta.forEach((ind, i) => {
+            grid.innerHTML += `
+            <div style="margin-bottom:15px; padding:15px; border:1px solid #eee; border-radius:10px;">
+                <h4 style="margin:0 0 10px 0; font-size:13px; font-weight:bold; text-transform:uppercase; border-left:5px solid #ADFF2F; padding-left:10px;">${ind.t}</h4>
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+                    <label title="${ind.h[0]}" style="cursor:pointer; background:#fee2e2; padding:8px; border-radius:5px; font-size:11px; font-weight:bold; display:flex; align-items:center; gap:5px;"><input type="radio" name="r-${i}" value="1" checked> Nivel 1</label>
+                    <label title="${ind.h[1]}" style="cursor:pointer; background:#fef3c7; padding:8px; border-radius:5px; font-size:11px; font-weight:bold; display:flex; align-items:center; gap:5px;"><input type="radio" name="r-${i}" value="2"> Nivel 2</label>
+                    <label title="${ind.h[2]}" style="cursor:pointer; background:#dcfce7; padding:8px; border-radius:5px; font-size:11px; font-weight:bold; display:flex; align-items:center; gap:5px;"><input type="radio" name="r-${i}" value="3"> Nivel 3</label>
+                </div>
+            </div>`;
+        });
+        window.rubricaGenerada = true;
+    };
+
+    window.calcIcc = (soloRes) => {
+        let pts = 0;
+        for(let i=0; i<4; i++) {
+            const sel = document.querySelector(`input[name="r-${i}"]:checked`);
+            if(sel) pts += parseInt(sel.value);
+        }
+        document.getElementById('panel-actual').style.display='block';
+        document.getElementById('aguja-act').style.transform = `translateX(-50%) rotate(${((pts-4)/8)*180-90}deg)`;
+        
+        const r = document.getElementById('rango-act');
+        const iaContent = document.getElementById('ia-contenido-literal');
+        const iaBox = document.getElementById('ia-box-act');
+
+        if(pts <= 6) { 
+            r.innerText = "INERCIA PSÍQUICA"; r.style.color="#ef4444"; 
+            iaContent.innerHTML = `<p><strong>Interpretación:</strong> El inconsciente creador está inhibido por mecanismos de defensa rígidos. El paciente se siente "atrapado" en su propia historia.</p><p><strong>Sugerencia:</strong> Se recomienda estimular el juego simbólico mediante técnicas de acción o mediadores artísticos.</p>`;
+        } else if(pts <= 9) { 
+            r.innerText = "APERTURA AL CAMBIO"; r.style.color="#d97706"; 
+            iaContent.innerHTML = `<p><strong>Interpretación:</strong> El sistema psíquico ha comenzado a flexibilizarse. Es la fase del "insight" transformador.</p><p><strong>Sugerencia:</strong> Validar las producciones originales del paciente para fortalecer su narcisismo creador.</p>`;
+        } else { 
+            r.innerText = "POTENCIA CREADORA"; r.style.color="#16a34a"; 
+            iaContent.innerHTML = `<p><strong>Interpretación:</strong> Alta capacidad de autogestión. Desde las neurociencias, observamos una excelente conectividad prefrontal-límbica.</p><p><strong>Sugerencia:</strong> El terapeuta asume el rol de "acompañante de ruta".</p>`;
+        }
+        iaBox.style.display = soloRes ? 'none' : 'block';
+        window.currentPts = pts;
+        window.currentRango = r.innerText;
+        window.currentColor = r.style.color;
+    };
+
+    window.saveIccReal = () => {
+        const p = document.getElementById('busc-paci-icc').value;
+        const f = document.getElementById('fec-icc').value;
+        if(!p || !f || !window.currentPts) { alert("Faltan datos"); return; }
+        
+        const contenedor = document.getElementById('contenedor-cards-guardadas');
+        const card = document.createElement('div');
+        card.style = "background:#fff; border:1px solid #ddd; padding:15px; border-radius:10px; border-left:8px solid "+window.currentColor+";";
+        card.innerHTML = `
+            <div style="font-size:10px; color:#888;">FECHA: ${f}</div>
+            <div style="font-size:14px; font-weight:900;">${p}</div>
+            <div style="font-size:11px; font-weight:bold; color:${window.currentColor};">${window.currentRango}</div>
+        `;
+        contenedor.prepend(card);
+
+        let db = JSON.parse(localStorage.getItem('icc_db_elite_7') || '[]');
+        db.push({paciente: p, fecha: f, puntaje: window.currentPts, rango: window.currentRango});
+        localStorage.setItem('icc_db_elite_7', JSON.stringify(db));
+        alert("REGISTRO GUARDADO");
+    };
+
+    window.generarEstadisticaReal = () => {
+        const p = document.getElementById('busc-paci-icc').value;
+        const d = document.getElementById('est-d').value;
+        const h = document.getElementById('est-h').value;
+        if(!p || !d || !h) { alert("Complete filtros"); return; }
+        
+        let db = JSON.parse(localStorage.getItem('icc_db_elite_7') || '[]');
+        let fil = db.filter(r => r.paciente === p && r.fecha >= d && r.fecha <= h);
+        
+        if(fil.length === 0) { alert("Sin registros"); return; }
+        
+        let sum = fil.reduce((a, b) => a + b.puntaje, 0);
+        let prom = sum / fil.length;
+        
+        document.getElementById('grafico-est-box').style.display = 'block';
+        const aguja = document.getElementById('aguja-est');
+        const rot = ((prom - 4) / 8) * 180 - 90;
+        aguja.style.transform = `translateX(-50%) rotate(${rot}deg)`;
+        
+        let rTxt = "";
+        if(prom <= 6.5) rTxt = "PROMEDIO: INERCIA PSÍQUICA";
+        else if(prom <= 9.5) rTxt = "PROMEDIO: APERTURA";
+        else rTxt = "PROMEDIO: POTENCIA CREADORA";
+        
+        document.getElementById('res-est-txt').innerText = rTxt;
+        document.getElementById('res-est-puntos').innerText = "Puntaje Medio: " + prom.toFixed(1) + " / 12";
+    };
+})();
+</script></body>
 <script>
 
 const IDN_SISTEMA = {
